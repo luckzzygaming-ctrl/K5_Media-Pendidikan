@@ -2,8 +2,8 @@
    - Halaman utama: ambil dari jaringan dulu (supaya update dari GitHub langsung terpakai), cadangan dari cache saat offline.
    - Pustaka CDN (Three.js, Tailwind, Tone, font): disimpan setelah dipakai pertama kali, jadi bisa dibuka tanpa internet.
    Ganti angka VERSI di bawah setiap kali kamu mengubah file, agar cache lama dibersihkan. */
-const VERSI = 'volt-lab-v4';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const VERSI = 'volt-lab-v5';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const CDN = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
