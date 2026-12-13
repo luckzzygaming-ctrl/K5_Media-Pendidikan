@@ -130,6 +130,7 @@ html{background:#081235}
 body{min-height:100vh;min-height:100dvh;-webkit-text-size-adjust:100%}
 #pwa{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;gap:4px;align-items:center;background:#1d4ed8;color:#fff;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.4);padding:3px}
 #pwa[hidden]{display:none}#pwa button{margin:0;border:0;background:transparent;color:#fff;font:700 .85rem Nunito,system-ui,sans-serif;padding:8px 12px;min-height:40px;box-shadow:none}
+#mus{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;width:46px;height:46px;margin:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.3rem;line-height:1;color:#fff;background:#1d4ed8;border:1px solid rgba(255,255,255,.28);box-shadow:0 8px 24px rgba(0,0,0,.4)}#mus[aria-pressed=false]{background:#475569}
 </style></head><body><div id="app"></div>
 <div id="arov"><div id="arbar"><span id="art"></span><button id="b_st" onclick="openAR(ARI,'st')">Studio 3D</button><button id="b_ar" class="sec" onclick="openAR(ARI,'ar')">Rangkaian</button><button class="sec" onclick="closeAR()">Tutup</button></div><iframe id="arf" title="Simulasi 3D dan AR" allow="camera; xr-spatial-tracking; fullscreen"></iframe></div>
 <div id="qov"><iframe id="qf" title="Misi Tim 3D" allow="fullscreen"></iframe></div>
@@ -357,4 +358,41 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;show()});if(i
 $('#pwa-go').onclick=async()=>{if(dp){dp.prompt();try{await dp.userChoice}catch(e){}dp=null;b.hidden=true}else alert('Di iPhone atau iPad: ketuk tombol Bagikan di Safari, lalu pilih "Tambah ke Layar Utama".')};
 $('#pwa-x').onclick=()=>{b.hidden=true;try{localStorage.setItem('vl-pwa-x','1')}catch(e){}};
 addEventListener('appinstalled',()=>{b.hidden=true})})();
+/* Musik latar: dibuat langsung oleh browser (Web Audio), tanpa berkas audio, jadi tetap jalan tanpa internet */
+(function(){
+const KEY='vl-musik',VOL=.35,SP=60/84/2;
+let on=true;try{on=localStorage.getItem(KEY)!=='0'}catch(e){}
+let c=null,out,bus,padF,noise,tm=null,nx=0,st=0,duck=1;
+const hz=m=>440*Math.pow(2,(m-69)/12);
+const CH=[[57,60,64],[57,60,65],[55,60,64],[55,59,62]],BS=[45,41,48,43],SC=[69,72,74,76,79],AR=[0,1,2,1,2,1,0,2];
+function env(g,t,a,d,v){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+d)}
+function tone(f,t,a,d,v,ty,dst,det){const o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.value=f;if(det)o.detune.value=det;env(g,t,a,d,v);o.connect(g);g.connect(dst);o.start(t);o.stop(t+d+.05)}
+function hat(t){const s=c.createBufferSource(),h=c.createBiquadFilter(),g=c.createGain();s.buffer=noise;h.type='highpass';h.frequency.value=7000;env(g,t,.002,.07,.018);s.connect(h);h.connect(g);g.connect(bus);s.start(t);s.stop(t+.09)}
+function init(){if(c)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;c=new AC();
+out=c.createGain();out.gain.value=0;const cp=c.createDynamicsCompressor();out.connect(cp);cp.connect(c.destination);
+bus=c.createGain();bus.connect(out);
+const d=c.createDelay(1),fb=c.createGain(),lp=c.createBiquadFilter(),wet=c.createGain();d.delayTime.value=.536;fb.gain.value=.36;lp.type='lowpass';lp.frequency.value=2000;wet.gain.value=.28;
+bus.connect(d);d.connect(lp);lp.connect(fb);fb.connect(d);lp.connect(wet);wet.connect(out);
+padF=c.createBiquadFilter();padF.type='lowpass';padF.frequency.value=1000;padF.connect(bus);
+noise=c.createBuffer(1,Math.floor(c.sampleRate*.1),c.sampleRate);const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
+function play(s,t){const bar=(s>>3)&3,i=s&7,ch=CH[bar];
+if(i==0){ch.forEach((m,k)=>tone(hz(m),t,.9,3.4,.05,'triangle',padF,k%2?7:-7));tone(hz(BS[bar]),t,.02,2.6,.17,'sine',bus,0)}
+if(i==4)tone(hz(BS[bar]),t,.02,1.1,.09,'sine',bus,0);
+tone(hz(ch[AR[i]]+12),t,.01,.9,.07,'triangle',bus,0);
+if(i%2==1)hat(t);
+if((i==2||i==6)&&Math.random()<.55)tone(hz(SC[Math.floor(Math.random()*SC.length)]),t,.01,1.4,.055,'sine',bus,0)}
+function loop(){if(!c||c.state!=='running')return;while(nx<c.currentTime+.45){play(st,nx);nx+=SP;st=(st+1)&31}}
+function lvl(){if(c)out.gain.setTargetAtTime(on&&!document.hidden?VOL*duck:0,c.currentTime,.35)}
+function go(){init();if(!c)return;c.resume().then(()=>{if(!on||document.hidden)return;if(!tm){nx=c.currentTime+.08;tm=setInterval(loop,120)}lvl()}).catch(()=>{})}
+function sync(){if(on&&!document.hidden){go();return}if(!c)return;lvl();setTimeout(()=>{if(!(on&&!document.hidden)&&c){clearInterval(tm);tm=null;c.suspend().catch(()=>{})}},900)}
+const b=document.createElement('button');b.id='mus';document.body.appendChild(b);
+function ui(){b.textContent=on?'🎵':'🔇';b.setAttribute('aria-pressed',on?'true':'false');b.setAttribute('aria-label',on?'Matikan musik':'Nyalakan musik');b.title=on?'Musik: nyala':'Musik: mati'}
+ui();
+b.onclick=()=>{on=!on;try{localStorage.setItem(KEY,on?'1':'0')}catch(e){}ui();if(on)go();else sync()};
+['pointerdown','touchend','click','keydown'].forEach(e=>addEventListener(e,()=>{if(on&&!document.hidden&&(!c||c.state!=='running'))go()},true));
+document.addEventListener('visibilitychange',sync);
+const ov=['arov','qov'].map(i=>document.getElementById(i)).filter(Boolean);
+const chk=()=>{duck=ov.some(e=>e.classList.contains('on'))?.3:1;lvl()};
+ov.forEach(e=>new MutationObserver(chk).observe(e,{attributes:true,attributeFilter:['class']}));
+})();
 </script></body></html>
